@@ -12,7 +12,8 @@ function renderChartContainerTemplate(content, chartIndexEntry, chartNumber) {
     return content;
 }
 
-function trimChartData(forPastDays, chartDataOrigin, normalize = true) {
+
+function trimChartData(forPastDays, chartDataOrigin) {
     if (forPastDays == 99999) {
         return chartDataOrigin;
     }
@@ -30,14 +31,9 @@ function trimChartData(forPastDays, chartDataOrigin, normalize = true) {
         var yBase = -1;
         for (pointOrigin of entryOrigin["points"]) {
             dateOrigin = new Date(pointOrigin.x);
-
             if (dateOrigin > dateTrimed) {
-
-                if (normalize) {
-                    if (yBase == -1) yBase = pointOrigin.y;
-                    pointOrigin.y = pointOrigin.y - yBase;
-                }
-
+                if (yBase == -1) yBase = pointOrigin.y;
+                pointOrigin.y = pointOrigin.y - yBase;
                 entryTrimed.points.push(pointOrigin);
             }
         }
@@ -47,62 +43,9 @@ function trimChartData(forPastDays, chartDataOrigin, normalize = true) {
     return chartDataTrimed;
 }
 
-function attachChart(context, chartData, chartType = 'line') {
-    // 週次増加グラフ（棒グラフ）
-    if (chartType === 'bar') {
 
-        const labels = chartData[0].points.map(point => {
-            const date = new Date(point.x);
-            return date.toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric'
-            });
-        });
-
-        const datasets = chartData.map(entry => ({
-            label: entry.series,
-            data: entry.points.map(point => point.y),
-            fill: false
-        }));
-
-        new Chart(context, {
-            type: 'bar',
-            data: {
-                labels: labels,
-                datasets: datasets
-            },
-            options: {
-                scales: {
-                    xAxes: [{
-                        ticks: {
-                            autoSkip: false,
-                            maxRotation: 45,
-                            minRotation: 45
-                        }
-                    }],
-                    yAxes: [{
-                        ticks: {
-                            beginAtZero: true
-                        }
-                    }]
-                },
-                legend: {
-                    position: 'right'
-                },
-                plugins: {
-                    colorschemes: {
-                        scheme: 'brewer.Paired12'
-                    }
-                }
-            }
-        });
-
-        return;
-    }
-
-    // 既存の折れ線グラフ
+function attachChart(context, chartData) {
     var datasets = [];
-
     for (entry of chartData) {
         datasets.push({
             label: entry.series,
@@ -111,8 +54,8 @@ function attachChart(context, chartData, chartType = 'line') {
         });
     }
 
-    new Chart(context, {
-        type: chartType,
+    const myLineChart = new Chart(context, {
+        type: 'line',
         data: {
             datasets: datasets
         },
@@ -142,6 +85,7 @@ function attachChart(context, chartData, chartType = 'line') {
     });
 }
 
+
 document.addEventListener('DOMContentLoaded', () => {
     const saveState = sessionStorage.getItem('forThePastDates');
     const forThePastDates = saveState ? parseInt(saveState, 10) : 99999;
@@ -159,22 +103,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 fetch(chartIndex[i].data_file)
                     .then(response => response.json())
-                    .then(chartDataOrigin => {
-
-                        return trimChartData(
-                            forThePastDates,
-                            chartDataOrigin,
-                            chartIndex[i].trim !== false
-                        );
-                    })
-                    .then(chartData => {
-        
+                    .then(chartDataOrigin => trimChartData(forThePastDates, chartDataOrigin))
+                    .then(chartData => {        
                         const context = document.getElementById("chart-canvas-" + i);
-                        attachChart(
-                            context,
-                            chartData,
-                            chartIndex[i].chart_type || 'line'
-                        )
+                        attachChart(context, chartData)
                     });
             }
         });
